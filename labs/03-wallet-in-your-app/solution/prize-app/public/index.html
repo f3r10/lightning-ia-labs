@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prize app (Lab 3b)</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <h1>You won a prize</h1>
+    <p>Your prize: <strong><span id="prize">…</span> sats</strong>. Prize pool: <span id="pool">…</span> sats.</p>
+    <p>Make a Lightning invoice for exactly that amount in your wallet, and paste it here.</p>
+    <label for="invoice">Your invoice</label>
+    <textarea id="invoice" rows="4" placeholder="lntbs..."></textarea>
+    <button id="claim">Claim my prize</button>
+    <p id="result" role="status"></p>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

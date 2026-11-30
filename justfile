@@ -25,7 +25,7 @@ default:
 doctor:
     @node infra/tools.mjs doctor
 
-# Read-only: what a lab would download and write. Example: just plan lab1 (regtest, lab1, lab2, lab2b, lab3)
+# Read-only: what a lab would download and write. Example: just plan lab1 (regtest, lab1, lab2, lab2b, lab3, lab3b, signet-ln)
 [group('setup')]
 plan lab="lab1":
     @node infra/tools.mjs plan "{{lab}}"
@@ -242,3 +242,88 @@ check-lab3 wallet_url="http://localhost:3003":
 [group('lab 3')]
 check-lab3-features feature="" wallet_url="http://localhost:3003":
     @node {{lab3_dir}}/scripts/check-features.mjs {{feature}} "{{wallet_url}}"
+
+# ---- Lab 3b: Wavelength (an Ark wallet) on signet ----
+
+# Start two Wavelength wallets on signet: yours and a friend's (builds the image the first time, about 3 min)
+[group('lab 3b')]
+up-lab3b:
+    @node {{lab3_dir}}/scripts/setup-3b.mjs
+
+# Get free signet coins for your wallet (or for an address). Example: just lab3b-fund, or just lab3b-fund tb1...
+[group('lab 3b')]
+lab3b-fund address="":
+    @node {{lab3_dir}}/scripts/fund-3b.mjs "{{address}}"
+
+# Run wavecli on your wallet. Example: just lab3b-cli balance, or just lab3b-cli send lntbs... --dry-run
+[group('lab 3b')]
+[positional-arguments]
+lab3b-cli *args:
+    @docker exec -i lab3b-wallet wavecli --network=signet "$@"
+
+# Run wavecli on the friend's wallet. Example: just lab3b-friend recv --amt 1000
+[group('lab 3b')]
+[positional-arguments]
+lab3b-friend *args:
+    @docker exec -i lab3b-friend wavecli --network=signet "$@"
+
+# Show your VTXOs (your coins inside Ark) and when they expire
+[group('lab 3b')]
+lab3b-vtxos:
+    @node {{lab3_dir}}/scripts/vtxos-3b.mjs
+
+# Connect your wallet's MCP server to an agent: claude-code, or config for any other. Example: just lab3b-mcp claude-code
+[group('lab 3b')]
+lab3b-mcp agent="claude-code" access="read":
+    @node {{lab3_dir}}/scripts/mcp-3b.mjs "{{agent}}" "{{access}}"
+
+# Run the reference prize app on http://localhost:3004 (stop it with Ctrl+C)
+[group('lab 3b')]
+lab3b-solution:
+    @node {{lab3_dir}}/solution/prize-app/server.mjs
+
+# Check your prize app: it pays a friend, once, the right amount, and keeps its key on the server
+[group('lab 3b')]
+check-lab3b app_url="http://localhost:3004":
+    @node {{lab3_dir}}/scripts/check-3b.mjs "{{app_url}}"
+
+# Facilitator: start the signet Lightning node for the swap example (first sync about 35 min)
+[group('lab 3b: facilitator')]
+signet-ln-up:
+    @node infra/signet-lightning/signet-ln.mjs up
+
+# Facilitator: sync progress, LND balance and channel
+[group('lab 3b: facilitator')]
+signet-ln-status:
+    @node infra/signet-lightning/signet-ln.mjs status
+
+# Facilitator: an address to fund the signet LND with 0.01 signet BTC
+[group('lab 3b: facilitator')]
+signet-ln-address:
+    @node infra/signet-lightning/signet-ln.mjs address
+
+# Facilitator: open the 1,000,000-sat channel to Lightning Labs' Loop signet node
+[group('lab 3b: facilitator')]
+signet-ln-channel:
+    @node infra/signet-lightning/signet-ln.mjs channel
+
+# Facilitator: an invoice students pay from Wavelength (Ark out to Lightning). Example: just signet-ln-invoice 2000
+[group('lab 3b: facilitator')]
+signet-ln-invoice sats:
+    @node infra/signet-lightning/signet-ln.mjs invoice "{{sats}}"
+
+# Facilitator: pay a student's Wavelength invoice (Lightning into Ark), or fund a student. Example: just signet-ln-pay lntbs...
+[group('lab 3b: facilitator')]
+signet-ln-pay invoice:
+    @node infra/signet-lightning/signet-ln.mjs pay "{{invoice}}"
+
+# Facilitator: stop the signet Lightning node (the chain and channel stay saved)
+[group('lab 3b: facilitator')]
+signet-ln-down:
+    @node infra/signet-lightning/signet-ln.mjs down
+
+# Stop the Lab 3b wallets and your prize app. Your wallets stay saved in Docker volumes.
+[group('lab 3b')]
+down-lab3b:
+    @node {{lab3_dir}}/scripts/stop.mjs 3004
+    @docker compose -f {{lab3_dir}}/wavelength/docker-compose.yml stop

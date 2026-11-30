@@ -28,3 +28,6 @@ local.just
 labs/03-wallet-in-your-app/my-wallet/
 labs/03-wallet-in-your-app/old-wallets/
 labs/03-wallet-in-your-app/.check-wallets.json
+# Lab 3b: your prize app, and MCP config files (no secrets, but local to this computer)
+labs/03-wallet-in-your-app/my-prize-app/
+labs/03-wallet-in-your-app/mcp-config-*.json

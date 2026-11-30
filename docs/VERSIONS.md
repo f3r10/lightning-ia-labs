@@ -59,3 +59,14 @@ Tested only for connecting the Lab 1 wallet (`just lab1-mcp`). See `other-agents
 | `@scure/bip39` | 2.4.0 | Only its English wordlist file is served to the page. The page makes the 12 words itself. |
 | `qrcode` | 1.5.4 | The wallet's server draws invoice QR codes. |
 | `playwright-core` | 1.65.1 | Drives your installed Google Chrome in the checks. Downloads no browser. |
+
+### Lab 3b: Wavelength (checked 2026-11-29)
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| Wavelength (`lightninglabs/wavelength`) | v0.2.1, commit `76fabd09430b476367145009441e6622a5e2e12c` (released 2026-10-31) | MIT. An Ark wallet with Lightning through swaps. Its docs call it "alpha software". v0.2.0 (2026-10-23) was its "first public mainnet release"; mainnet needs `--allow-mainnet`. No official Docker image: `labs/03-wallet-in-your-app/wavelength/Dockerfile` builds `lightning-ia-labs/waved:v0.2.1-lab` from that commit, with the tags `wavewalletrpc swapruntime` that the wallet verbs (`create`, `balance`, `send`, `recv`), the HTTP gateway's `/v1/wallet/*` routes and `wavecli mcp serve` need. The build took 2 min 52 s. |
+| `golang` image (build stage) | 1.27.3-alpine, `sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18` | The version Wavelength's own `Dockerfile` names; we pin it by digest. |
+| `alpine` image (runtime) | 3.21, `sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab` | The version Wavelength's own `Dockerfile` names; we pin it by digest. |
+| Facilitator's signet Lightning node | Bitcoin Core 31.2 and LND v0.21.6-beta, the same pinned images as the regtest stack | `infra/signet-lightning/`. Pruned (`prune=550`). First sync 33 minutes; about 5.5 GB on disk (4.6 GB is the chainstate). A 1,000,000-sat channel to the Loop signet node. |
+| Network | signet (the default signet, block ~333,000) | Built-in endpoints: Ark `signet.wavelength.lightning.finance:443`, swap `swap.signet.wavelength.lightning.finance:443`, Esplora `https://mempool-signet.testnet.lightningcluster.com/api`. No API key and no account. |
+| Signet faucet | https://robinet.eldamar.icu/ | Linked from Wavelength's docs. Third-party. Pays 0.01 signet BTC per request, after a 26-bit SHA-256 proof of work. |

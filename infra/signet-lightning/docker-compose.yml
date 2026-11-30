@@ -1,0 +1,55 @@
+# For the facilitator of Lab 3b: a Lightning node on signet, to show a real Lightning swap.
+#
+# Students' Wavelength wallets pay each other inside Ark. To show a payment that really leaves Ark
+# through Lightning, the facilitator runs this node with a channel to Lightning Labs' Loop signet node:
+#
+#   Wavelength wallet --(swap)--> Loop signet node --(channel)--> this LND
+#
+# Before class: about 35 minutes to sync, and 0.01 signet BTC (1,000,000 sats) for the channel.
+# Disk: about 1.5 GB (Bitcoin Core keeps only the last 550 MB of blocks).
+# Start with: just signet-ln-up   (see labs/03-wallet-in-your-app/wavelength.md, "For the facilitator")
+name: signet-lightning
+
+services:
+  bitcoind:
+    image: ${LNLABS_BITCOIND_IMAGE:-bitcoin/bitcoin:31.2@sha256:e1311441eb589e69588060cc7cc0868bc999ab1f359160d7c31fd6d16862a92d}
+    container_name: signet-bitcoind
+    restart: unless-stopped
+    command:
+      - bitcoind
+      - -signet
+      - -prune=550
+      - -server=1
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcuser=lab
+      - -rpcpassword=lab
+      - -zmqpubrawblock=tcp://0.0.0.0:28332
+      - -zmqpubrawtx=tcp://0.0.0.0:28333
+      - -dbcache=1000
+      - -printtoconsole=0
+    volumes:
+      - bitcoind-data:/home/bitcoin/.bitcoin
+
+  lnd:
+    image: ${LNLABS_LND_IMAGE:-lightninglabs/lnd:v0.21.6-beta@sha256:54b3c87ad0bc3fea3fab8af23ace6421147ea97e6b56bf3911592d7853c185b8}
+    container_name: signet-lnd
+    restart: unless-stopped
+    depends_on: [bitcoind]
+    command:
+      - --bitcoin.signet
+      - --bitcoin.node=bitcoind
+      - --bitcoind.rpchost=bitcoind:38332
+      - --bitcoind.rpcuser=lab
+      - --bitcoind.rpcpass=lab
+      - --bitcoind.zmqpubrawblock=tcp://bitcoind:28332
+      - --bitcoind.zmqpubrawtx=tcp://bitcoind:28333
+      # A test node for signet coins only: the wallet has no password and no seed backup.
+      - --noseedbackup
+      - --alias=lightning-ia-labs-signet
+    volumes:
+      - lnd-data:/root/.lnd
+
+volumes:
+  bitcoind-data:
+  lnd-data:

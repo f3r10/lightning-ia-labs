@@ -27,6 +27,18 @@ Some words used in this lab:
 - **Faucet:** a web page that gives free test coins.
 - **Content-Security-Policy (CSP):** a rule that your server sends with the page. It tells the browser where the page may load scripts from and talk to. It stops a stolen script from sending your keys away.
 
+### The two paths
+
+| | Path 3a: Breez SDK (this page) | Path 3b: Wavelength ([wavelength.md](wavelength.md)) |
+| --- | --- | --- |
+| Whose wallet | One per user, in their browser | One for the app, on its server |
+| Technology | Spark, connected to Lightning | Ark, connected to Lightning by swaps |
+| Test network | Breez's regtest (no API key) | Signet, a public test network (no API key) |
+| You build | A web wallet, feature by feature | A prize app that pays from its own wallet, plus the wallet's MCP server for your agent |
+| Needs | Google Chrome | Docker. Before class: about 20 minutes to build and fund |
+
+Path 3b is described in [wavelength.md](wavelength.md). The rest of this page is Path 3a.
+
 ## Before class
 
 1. Install what the [main README](../../README.md) lists, and **Google Chrome**: the checks use it.

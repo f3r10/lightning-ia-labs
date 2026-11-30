@@ -1,0 +1,43 @@
+# Lab 3b: two Wavelength wallets on signet, a public Bitcoin test network.
+#
+#   wallet: your app's wallet. Your prize app talks to it on http://127.0.0.1:10031 (this computer only).
+#   friend: a second wallet that receives prizes, like a player of your app. The checks use it too.
+#
+# Both connect to Lightning Labs' public signet services (an Ark operator and a swap server).
+# No API key and no account. Start with: just up-lab3b
+name: lab3b
+
+x-waved: &waved
+  image: ${LNLABS_WAVED_IMAGE:-lightning-ia-labs/waved:v0.2.1-lab}
+  build: .
+  restart: unless-stopped
+  # Each wallet unlocks itself at start with the password file that "just up-lab3b" makes.
+  command:
+    - --network=signet
+    - --wallet.type=lwwallet
+    - --wallet.password_file=/root/.waved/password
+
+services:
+  wallet:
+    <<: *waved
+    container_name: lab3b-wallet
+    command:
+      - --network=signet
+      - --wallet.type=lwwallet
+      - --wallet.password_file=/root/.waved/password
+      # The HTTP/JSON gateway, for your prize app's server. Docker publishes it on 127.0.0.1 only.
+      - --rpc.gateway.listenaddr=0.0.0.0:10031
+    ports:
+      - "127.0.0.1:10031:10031"
+    volumes:
+      - wallet-data:/root/.waved
+
+  friend:
+    <<: *waved
+    container_name: lab3b-friend
+    volumes:
+      - friend-data:/root/.waved
+
+volumes:
+  wallet-data:
+  friend-data:

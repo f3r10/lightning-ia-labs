@@ -4,7 +4,7 @@
 //   node infra/tools.mjs uninstall [yes]     without "yes", only shows what it would remove
 //   node infra/tools.mjs inventory [--check] writes the generated part of docs/what-gets-installed.md
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,19 @@ const COMPOSE = {
   regtest: "infra/regtest/docker-compose.yml",
   lab1: "labs/01-agent-with-a-budget/docker-compose.yml",
   lab2: "labs/02-sell/docker-compose.yml",
+  lab3b: "labs/03-wallet-in-your-app/wavelength/docker-compose.yml",
+  "signet-ln": "infra/signet-lightning/docker-compose.yml",
 };
+
+// Images built on your computer from source (no registry digest to check). The build pins the source.
+const BUILT = {
+  "lightning-ia-labs/waved": {
+    dockerfile: "labs/03-wallet-in-your-app/wavelength/Dockerfile",
+    from: "Wavelength v0.2.1 (lightninglabs/wavelength, commit 76fabd09), built with golang:1.27.3-alpine and alpine:3.21, both pinned by digest",
+    minutes: 3,
+  },
+};
+const builtInfo = (ref) => BUILT[ref.split(":")[0]];
 
 const LABS = {
   regtest: {
@@ -91,6 +103,38 @@ const LABS = {
     ],
     accounts: [],
   },
+  lab3b: {
+    title: "Lab 3b: An Ark wallet in your app, with Wavelength (just up-lab3b)",
+    compose: ["lab3b"],
+    npm: [],
+    writes: [
+      "the Docker image lightning-ia-labs/waved, built on your computer from Wavelength's source (about 3 minutes, about 270 MB)",
+      "Docker volumes lab3b_wallet-data and lab3b_friend-data: two signet wallets, each with its keys and a random password that never leaves the volume",
+      "labs/03-wallet-in-your-app/.env.lab3b: the prize app's key, a macaroon that can only check the balance and pay",
+      "your own prize app in labs/03-wallet-in-your-app/my-prize-app/",
+      "Only with just lab3b-mcp: an MCP server entry in your agent's settings (no secret in it)",
+    ],
+    hosts: [
+      "GitHub (github.com/lightninglabs/wavelength), Docker Hub and the Go module proxy (proxy.golang.org), once, to build the image",
+      "Lightning Labs' signet services: signet.wavelength.lightning.finance (the Ark operator) and swap.signet.wavelength.lightning.finance (Lightning swaps)",
+      "mempool-signet.testnet.lightningcluster.com, to read the signet chain",
+      "robinet.eldamar.icu, a third-party signet faucet, when you run just lab3b-fund",
+    ],
+    accounts: [],
+  },
+  "signet-ln": {
+    title: "Lab 3b, facilitator only: a Lightning node on signet (just signet-ln-up)",
+    compose: ["signet-ln"],
+    npm: [],
+    writes: [
+      "Docker volumes signet-lightning_bitcoind-data (about 5.5 GB: the signet chainstate, and the last 550 MB of blocks) and signet-lightning_lnd-data (LND, with no seed backup: signet coins only)",
+    ],
+    hosts: [
+      "the signet peer-to-peer network, to sync (about 35 minutes the first time)",
+      "Lightning Labs' Loop signet node (50.112.25.211:9735), for the channel",
+    ],
+    accounts: [],
+  },
 };
 
 // Who publishes each image, and where its source is. Checked on 2026-11-19.
@@ -106,6 +150,10 @@ const IMAGE_INFO = {
   },
   "lnbits/lnbits": { who: "Official, by LNbits.", source: "https://github.com/lnbits/lnbits" },
   node: { who: "Docker Official Image.", source: "https://github.com/nodejs/docker-node" },
+  "lightning-ia-labs/waved": {
+    who: "Built on your computer by `just up-lab3b`, from Wavelength's source (by Lightning Labs). Not downloaded.",
+    source: "https://github.com/lightninglabs/wavelength (our build file: `labs/03-wallet-in-your-app/wavelength/Dockerfile`)",
+  },
 };
 
 const OVERRIDE = {
@@ -114,6 +162,7 @@ const OVERRIDE = {
   "dockurr/strfry": "LNLABS_RELAY_IMAGE",
   "lnbits/lnbits": "LNLABS_LNBITS_IMAGE",
   node: "LNLABS_NODE_IMAGE",
+  "lightning-ia-labs/waved": "LNLABS_WAVED_IMAGE",
 };
 
 // ---- Helpers ----
@@ -232,11 +281,13 @@ function doctor() {
   console.log("\nDisk:");
   const fs = statfsSync(ROOT);
   const freeGB = (fs.bavail * fs.bsize) / 1e9;
-  (freeGB > 5 ? ok : note)(`${freeGB.toFixed(1)} GB free on this disk. The Lab 1 and Lab 2 images take about 600 MB, plus a little test data.`);
+  (freeGB > 5 ? ok : note)(`${freeGB.toFixed(1)} GB free on this disk. The Lab 1 and Lab 2 images take about 600 MB, Lab 3b's Wavelength image about 270 MB (plus about 1 GB of build cache), plus a little test data. The facilitator's signet Lightning node needs about 5.5 GB more.`);
 
-  console.log("\nImages (pinned by digest):");
+  console.log("\nImages (downloaded ones are pinned by digest; built ones by their source):");
   for (const img of pinnedImages(Object.keys(COMPOSE))) {
-    (imagePresent(img.ref) ? ok : note)(`${img.ref.replace(/@sha256:(.{12}).*/, "@sha256:$1...")} ${imagePresent(img.ref) ? "is downloaded" : "is not downloaded yet"}`);
+    const built = builtInfo(img.ref);
+    const state = imagePresent(img.ref) ? (built ? "is built" : "is downloaded") : (built ? "is not built yet" : "is not downloaded yet");
+    (imagePresent(img.ref) ? ok : note)(`${img.ref.replace(/@sha256:(.{12}).*/, "@sha256:$1...")} ${state}`);
   }
 
   console.log("\nPorts the labs use (all on 127.0.0.1 only):");
@@ -245,7 +296,7 @@ function doctor() {
     for (const { service, ports } of imagesOf(name)) {
       for (const p of ports) {
         const busy = run("lsof", ["-nP", `-iTCP:${p.published}`, "-sTCP:LISTEN"]);
-        const byLab = ours.split("\n").some((l) => l.startsWith("lnlabs") && l.includes(`:${p.published}->`));
+        const byLab = ours.split("\n").some((l) => /^(lnlabs|lab3b-|signet-)/.test(l) && l.includes(`:${p.published}->`));
         if (!busy) ok(`${p.published} is free (for ${service})`);
         else if (byLab) ok(`${p.published} is used by this lab's ${service}`);
         else note(`${p.published} is used by another program. ${service} needs it.`);
@@ -254,7 +305,7 @@ function doctor() {
   }
 
   console.log("\nLocal data from the labs:");
-  const volumes = (run("docker", ["volume", "ls", "--format", "{{.Name}}"]) || "").split("\n").filter((v) => v.startsWith("lnlabs-"));
+  const volumes = (run("docker", ["volume", "ls", "--format", "{{.Name}}"]) || "").split("\n").filter((v) => /^(lnlabs-|lab3b_|signet-lightning_)/.test(v));
   volumes.length ? note(`Docker volumes: ${volumes.join(", ")}`) : ok("no Docker volumes yet");
   const added = readAdded();
   added.length ? note(`MCP servers added to agents: ${added.map((a) => `${a.name} (${a.agent}, ${a.scope})`).join(", ")}`) : ok("no MCP servers added to any agent");
@@ -275,6 +326,11 @@ function plan(lab) {
     let total = 0;
     for (const img of images) {
       const present = imagePresent(img.ref);
+      const built = builtInfo(img.ref);
+      if (built) {
+        console.log(`  ${img.ref.padEnd(36)} ${present ? "already built" : `built on your computer, about ${built.minutes} minutes: ${built.from}. See ${built.dockerfile}`}`);
+        continue;
+      }
       const size = present ? null : imageSizeMB(img.ref);
       if (size) total += size;
       const onDisk = present ? Number(run("docker", ["image", "inspect", img.ref, "--format", "{{.Size}}"])) / 1e6 : 0;
@@ -332,7 +388,10 @@ function uninstall(confirm) {
       },
     });
   }
-  for (const f of ["labs/01-agent-with-a-budget/.env", "labs/01-agent-with-a-budget/.state", "labs/02-sell/.env"]) {
+  const lab3bConfigs = existsSync(join(ROOT, "labs/03-wallet-in-your-app"))
+    ? readdirSync(join(ROOT, "labs/03-wallet-in-your-app")).filter((f) => /^mcp-config-.*\.json$/.test(f)).map((f) => `labs/03-wallet-in-your-app/${f}`)
+    : [];
+  for (const f of ["labs/01-agent-with-a-budget/.env", "labs/01-agent-with-a-budget/.state", "labs/02-sell/.env", "labs/03-wallet-in-your-app/.env.lab3b", ...lab3bConfigs]) {
     if (existsSync(join(ROOT, f))) steps.push({ what: `Delete ${f}`, do: () => rmSync(join(ROOT, f), { recursive: true, force: true }) });
   }
   if (existsSync(dirname(REGISTRY))) {
@@ -356,7 +415,8 @@ function uninstall(confirm) {
     "Docker, git, Node.js, just and your coding agent",
     `the npm download cache (${join(homedir(), ".npm")}), and Docker's build cache`,
     "copies like settings.json.bak that the helpers made of your agent settings",
-    "your own code, for example labs/02-sell/my-store or your Lab 2b my-store folder",
+    "your own code, for example labs/02-sell/my-store, your Lab 2b my-store folder, or labs/03-wallet-in-your-app/my-prize-app",
+    "the base images golang and alpine that Docker used to build the Wavelength image (they are in Docker's build cache)",
     "accounts you created: Vercel, moneydevkit, Breez",
     "this repository folder. Delete it yourself when you are done.",
   ];
@@ -373,7 +433,7 @@ function uninstall(confirm) {
 function inventory(check) {
   const lines = [];
   lines.push("### Docker images", "");
-  lines.push("Each image is pinned by tag and digest. Docker refuses an image whose content does not match the digest.", "");
+  lines.push("Each downloaded image is pinned by tag and digest. Docker refuses an image whose content does not match the digest. The Wavelength image is not downloaded: `just up-lab3b` builds it on your computer from a pinned commit, with base images pinned by digest.", "");
   lines.push("| Image | Pinned reference | Who publishes it | Source | Replace it with |", "| --- | --- | --- | --- | --- |");
   for (const img of pinnedImages(Object.keys(COMPOSE))) {
     const info = IMAGE_INFO[img.repo] || { who: "?", source: "?" };

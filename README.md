@@ -51,6 +51,7 @@ just
 | --- | --- | --- |
 | [Lab 1: Agent with a budget](labs/01-agent-with-a-budget/README.md) | 1 | Connect your agent to a wallet, and see the wallet refuse a payment above the budget |
 | [Lab 2: Sell](labs/02-sell/README.md) | 2 | Build a store that marks an order as paid only after the invoice settles |
+| [Lab 3: A wallet in your app](labs/03-wallet-in-your-app/README.md) | 3 | 3a: build a self-custodial Lightning wallet in a web page, with Breez SDK. [3b](labs/03-wallet-in-your-app/wavelength.md): give an app its own Ark wallet with Wavelength, and make it pay prizes |
 
 More labs are added here as each one passes its check from a clean clone.
 

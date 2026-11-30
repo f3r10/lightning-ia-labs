@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 3 wallet</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    section { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    code, textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; word-break: break-all; }
+    textarea { width: 100%; box-sizing: border-box; }
+    button { padding: 0.4rem 0.8rem; margin: 0.2rem 0.2rem 0.2rem 0; }
+    #balance { font-size: 2rem; font-weight: bold; }
+    .hidden { display: none; }
+    #status { color: #555; }
+  </style>
+</head>
+<body>
+  <h1>Lab 3 wallet</h1>
+  <p>Test network: <strong>regtest</strong>. These sats have no value.</p>
+
+  <section id="login">
+    <label>Wallet name <input id="label" value="personal"></label>
+    <h2>With a recovery phrase</h2>
+    <button id="create">Create a new wallet</button>
+    <p>Or type your 12 words:</p>
+    <textarea id="words" rows="2" autocomplete="off" spellcheck="false"></textarea>
+    <button id="open">Open my wallet</button>
+    <h2>With a passkey</h2>
+    <p>Your wallet is made from a passkey on this device. There is no phrase to write down.</p>
+    <button id="passkey-create">Create a wallet with a passkey</button>
+    <button id="passkey-sign-in">Sign in with my passkey</button>
+  </section>
+
+  <section id="phrase-box" class="hidden">
+    <p><strong>Write down these 12 words.</strong> They are your wallet. This page shows them only now, and never saves them.</p>
+    <code id="seed-phrase"></code>
+  </section>
+
+  <p id="status">Not signed in.</p>
+
+  <div id="wallet" class="hidden">
+    <section>
+      <div>Balance: <span id="balance">0</span> sats</div>
+    </section>
+
+    <section>
+      <h2>Receive</h2>
+      <p>Spark address (paste it into the regtest faucet):</p>
+      <code id="spark-address"></code>
+      <p>Lightning invoice:
+        <input id="invoice-amount" type="number" min="1" value="1000"> sats
+        <button id="create-invoice">Create invoice</button>
+      </p>
+      <textarea id="invoice" rows="4" readonly></textarea>
+      <img id="invoice-qr" class="hidden" alt="QR code of the invoice" width="240" height="240">
+    </section>
+
+    <section>
+      <h2>Pay</h2>
+      <textarea id="pay-input" rows="3" placeholder="lnbcrt1..."></textarea>
+      <button id="pay-button">Pay this invoice</button>
+      <div id="pay-result"></div>
+    </section>
+
+    <section>
+      <h2>Payments</h2>
+      <ul id="payments"></ul>
+    </section>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

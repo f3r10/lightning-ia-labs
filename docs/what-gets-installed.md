@@ -165,6 +165,11 @@ Every port listens on 127.0.0.1 only, so other computers cannot reach it.
 - Direct dependencies: `@moneydevkit/core@0.22.0`, `@moneydevkit/nextjs@0.22.0`, `next@16.4.5`, `react@19.3.0`, `react-dom@19.3.0`, `standardwebhooks@1.1.1`, `@types/node@20.19.43`, `@types/react@19.3.0`, `@types/react-dom@19.3.0`, `eslint@9.39.5`, `eslint-config-next@16.4.5`, `typescript@5.9.3`
 - Install scripts: turned off by `.npmrc` (`ignore-scripts=true`). Packages that have one: none.
 
+**labs/03-wallet-in-your-app**: 85 packages, exact versions and integrity hashes in `package-lock.json`.
+
+- Direct dependencies: `@breeztech/breez-sdk-spark@0.28.6`, `@scure/bip39@2.4.0`, `qrcode@1.5.4`, `playwright-core@1.65.1`
+- Install scripts: turned off by `.npmrc` (`ignore-scripts=true`). Packages that have one: `better-sqlite3`.
+
 ### Per lab
 
 **Shared regtest stack (just up)**
@@ -191,5 +196,11 @@ Every port listens on 127.0.0.1 only, so other computers cannot reach it.
 - Connects to: the npm registry; moneydevkit (moneydevkit.com) and its Lightning service provider, on mainnet; Vercel.
 - Runs with npx: `create-next-app@16.4.5`, `vercel@65.12.1`, `@moneydevkit/create@0.22.0`.
 - Accounts: Vercel (free account); moneydevkit (free account).
+
+**Lab 3a: A wallet in your app (just up-lab3)**
+
+- Writes: labs/03-wallet-in-your-app/node_modules/ (the Breez SDK, the BIP39 wordlist, qrcode, and playwright-core for the checks); Your agent's wallet in labs/03-wallet-in-your-app/my-wallet/; Only when you run just check-lab3-features: labs/03-wallet-in-your-app/.check-wallets.json (the 12 words of two test wallets); In your browser: the wallets' data for localhost:3003; in your password manager: the passkeys you create.
+- Connects to: the npm registry, once, to download the packages; Breez's regtest network, run by Lightspark: 0.spark.lightspark.com, spark-operator.breez.technology, 2.spark.flashnet.xyz and api.lightspark.com; app.lightspark.com/regtest-faucet, when you ask for test coins.
+- Accounts: none.
 
 <!-- inventory:end -->

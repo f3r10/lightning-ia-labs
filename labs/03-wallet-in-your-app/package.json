@@ -1,0 +1,16 @@
+{
+  "name": "lab3-wallet-in-your-app",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@breeztech/breez-sdk-spark": "0.28.6",
+    "@scure/bip39": "2.4.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

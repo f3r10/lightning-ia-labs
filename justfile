@@ -8,6 +8,7 @@ lab1_dir := "labs/01-agent-with-a-budget"
 lab1 := "docker compose -f " + lab1_dir + "/docker-compose.yml"
 lab2_dir := "labs/02-sell"
 lab2 := "docker compose -f " + lab2_dir + "/docker-compose.yml"
+lab3_dir := "labs/03-wallet-in-your-app"
 
 # Your own recipes, for example a facilitator's demo helpers. local.just is not in git.
 import? 'local.just'
@@ -24,7 +25,7 @@ default:
 doctor:
     @node infra/tools.mjs doctor
 
-# Read-only: what a lab would download and write. Example: just plan lab1 (regtest, lab1, lab2, lab2b)
+# Read-only: what a lab would download and write. Example: just plan lab1 (regtest, lab1, lab2, lab2b, lab3)
 [group('setup')]
 plan lab="lab1":
     @node infra/tools.mjs plan "{{lab}}"
@@ -208,3 +209,36 @@ check-lab2-features feature="":
 [group('lab 2')]
 check-lab2b store_url env_file="":
     @node {{lab2_dir}}/scripts/check-2b.mjs "{{store_url}}" "{{env_file}}"
+
+# ---- Lab 3: a wallet in your app ----
+
+# Install the Breez SDK for Lab 3 (no Docker needed: the wallet runs in your browser)
+[group('lab 3')]
+up-lab3:
+    @cd {{lab3_dir}} && npm ci --ignore-scripts --no-audit --no-fund --silent
+    @echo "OK: the Breez SDK is installed. Open your agent in {{lab3_dir}}/my-wallet and use Prompt 1."
+
+# Run the reference wallet on http://localhost:3003 (stop it with Ctrl+C)
+[group('lab 3')]
+lab3-solution:
+    @node {{lab3_dir}}/solution/wallet/server.mjs
+
+# Stop the Lab 3 wallet: yours or the reference one (only a server from this lab). Example: just down-lab3, or just down-lab3 3013
+[group('lab 3')]
+down-lab3 port="3003":
+    @node {{lab3_dir}}/scripts/stop.mjs "{{port}}"
+
+# Start Lab 3a again: stop your wallet and move my-wallet to old-wallets/ (deletes nothing)
+[group('lab 3')]
+lab3-fresh:
+    @node {{lab3_dir}}/scripts/fresh.mjs
+
+# Check your wallet in Chrome: 12 words, no leaks. Example: just check-lab3, or just check-lab3 http://localhost:3013
+[group('lab 3')]
+check-lab3 wallet_url="http://localhost:3003":
+    @node {{lab3_dir}}/scripts/check.mjs "{{wallet_url}}"
+
+# Check the features you added (steps 7 to 12). Example: just check-lab3-features, or just check-lab3-features pay
+[group('lab 3')]
+check-lab3-features feature="" wallet_url="http://localhost:3003":
+    @node {{lab3_dir}}/scripts/check-features.mjs {{feature}} "{{wallet_url}}"

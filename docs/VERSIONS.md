@@ -50,3 +50,12 @@ Tested only for connecting the Lab 1 wallet (`just lab1-mcp`). See `other-agents
 | Gemini CLI (`@google/gemini-cli`) | 0.68.0 | `mcp add -e` cuts values at the second `=`, so the helper writes `settings.json` directly. |
 | Grok Build (`grok`) | 1.0.70 | `grok mcp doctor` started the wallet server and found 11 tools. |
 | Antigravity CLI | not tested | Config file only: `~/.gemini/config/mcp_config.json`. |
+
+## Lab 3
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| `@breeztech/breez-sdk-spark` | 0.28.6 | The wallet. Its web build runs in the browser with no bundler. Regtest needs no API key. It pulls in `better-sqlite3`, whose install script stays off: only the Node build needs it, not the web build. |
+| `@scure/bip39` | 2.4.0 | Only its English wordlist file is served to the page. The page makes the 12 words itself. |
+| `qrcode` | 1.5.4 | The wallet's server draws invoice QR codes. |
+| `playwright-core` | 1.65.1 | Drives your installed Google Chrome in the checks. Downloads no browser. |

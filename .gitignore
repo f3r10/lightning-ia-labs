@@ -25,3 +25,6 @@ docs/slide-briefs/
 local.just
 # Claude Code settings for this computer only
 .claude/settings.local.json
+labs/03-wallet-in-your-app/my-wallet/
+labs/03-wallet-in-your-app/old-wallets/
+labs/03-wallet-in-your-app/.check-wallets.json

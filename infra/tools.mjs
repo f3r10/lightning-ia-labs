@@ -74,6 +74,23 @@ const LABS = {
     accounts: ["Vercel (free account)", "moneydevkit (free account)"],
     npx: ["create-next-app@16.4.5", "vercel@65.12.1", "@moneydevkit/create@0.22.0"],
   },
+  lab3: {
+    title: "Lab 3a: A wallet in your app (just up-lab3)",
+    compose: [],
+    npm: ["labs/03-wallet-in-your-app"],
+    writes: [
+      "labs/03-wallet-in-your-app/node_modules/ (the Breez SDK, the BIP39 wordlist, qrcode, and playwright-core for the checks)",
+      "Your agent's wallet in labs/03-wallet-in-your-app/my-wallet/",
+      "Only when you run just check-lab3-features: labs/03-wallet-in-your-app/.check-wallets.json (the 12 words of two test wallets)",
+      "In your browser: the wallets' data for localhost:3003; in your password manager: the passkeys you create",
+    ],
+    hosts: [
+      "the npm registry, once, to download the packages",
+      "Breez's regtest network, run by Lightspark: 0.spark.lightspark.com, spark-operator.breez.technology, 2.spark.flashnet.xyz and api.lightspark.com",
+      "app.lightspark.com/regtest-faucet, when you ask for test coins",
+    ],
+    accounts: [],
+  },
 };
 
 // Who publishes each image, and where its source is. Checked on 2026-11-19.
@@ -302,7 +319,7 @@ function uninstall(confirm) {
     if (!imagePresent(img.ref)) continue;
     steps.push({ what: `Delete the image ${img.ref.split("@")[0]}`, do: () => runOrThrow("docker", ["image", "rm", img.ref]) });
   }
-  for (const dir of ["labs/01-agent-with-a-budget/node_modules", "labs/02-sell/solution/store/node_modules", "labs/02-sell/solution/mdk-store/node_modules"]) {
+  for (const dir of ["labs/01-agent-with-a-budget/node_modules", "labs/02-sell/solution/store/node_modules", "labs/02-sell/solution/mdk-store/node_modules", "labs/03-wallet-in-your-app/node_modules"]) {
     if (existsSync(join(ROOT, dir))) steps.push({ what: `Delete ${dir}`, do: () => rmSync(join(ROOT, dir), { recursive: true, force: true }) });
   }
   for (const a of readAdded()) {
@@ -371,7 +388,7 @@ function inventory(check) {
     }
   }
   lines.push("", "### npm packages", "");
-  for (const dir of ["labs/01-agent-with-a-budget", "labs/02-sell/solution/store", "labs/02-sell/solution/mdk-store"]) {
+  for (const dir of ["labs/01-agent-with-a-budget", "labs/02-sell/solution/store", "labs/02-sell/solution/mdk-store", "labs/03-wallet-in-your-app"]) {
     const s = lockSummary(dir);
     lines.push(`**${dir}**: ${s.count} packages, exact versions and integrity hashes in \`package-lock.json\`.`, "");
     lines.push(`- Direct dependencies: ${Object.entries(s.direct).map(([k, v]) => `\`${k}@${v}\``).join(", ")}`);

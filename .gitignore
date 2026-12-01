@@ -31,3 +31,7 @@ labs/03-wallet-in-your-app/.check-wallets.json
 # Lab 3b: your prize app, and MCP config files (no secrets, but local to this computer)
 labs/03-wallet-in-your-app/my-prize-app/
 labs/03-wallet-in-your-app/mcp-config-*.json
+# Lab 4: your API
+labs/04-pay-per-use/my-api/
+labs/04-pay-per-use/my-gateway/
+labs/04-pay-per-use/old-lab4/

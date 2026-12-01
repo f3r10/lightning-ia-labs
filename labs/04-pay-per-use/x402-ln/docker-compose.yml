@@ -1,0 +1,66 @@
+# Lab 4b: x402 on Lightning, on the shared regtest network.
+#
+#   ldk-receiver: the seller's Lightning node (LDK Server). It makes the invoices.
+#   x402-server:  "x402-ln serve": sells every path for a few sats with x402's Lightning scheme.
+#                 It checks payments itself (the facilitator is inside), and remembers each paid
+#                 invoice so it cannot be used twice. It shares ldk-receiver's network and data.
+#                 http://127.0.0.1:4020 on this computer.
+#   ldk-payer:    the buyer's Lightning node (LDK Server). "x402-ln pay" runs inside it.
+#
+# Both nodes use the regtest bitcoind from "just up". "just up-lab4b" writes their config,
+# funds the payer and opens a channel from the payer to the receiver.
+name: lab4b
+
+x-ldk: &ldk
+  image: ${LNLABS_X402LN_IMAGE:-lightning-ia-labs/x402-ln:ed8c0fb-lab}
+  build: .
+  restart: unless-stopped
+  command: ["/data/config.toml"]
+  networks: [regtest]
+
+services:
+  ldk-receiver:
+    <<: *ldk
+    container_name: lab4b-receiver
+    hostname: ldk-receiver
+    # The x402 server listens inside this container's network (see x402-server).
+    ports:
+      - "127.0.0.1:4020:4020"
+    volumes:
+      - receiver-data:/data
+
+  x402-server:
+    image: ${LNLABS_X402LN_IMAGE:-lightning-ia-labs/x402-ln:ed8c0fb-lab}
+    container_name: lab4b-x402-server
+    restart: unless-stopped
+    depends_on: [ldk-receiver]
+    network_mode: "service:ldk-receiver"
+    entrypoint: ["x402-ln"]
+    command:
+      - serve
+      - --ldk-config=/data/config.toml
+      - --listen=0.0.0.0:4020
+      # Payments commit to the full URL, so this must be the address the payer uses.
+      - --public-url=http://ldk-receiver:4020
+      - --price-sats=10
+      - --replay-db=/data/x402-replay.db
+    volumes:
+      - receiver-data:/data
+
+  ldk-payer:
+    <<: *ldk
+    container_name: lab4b-payer
+    hostname: ldk-payer
+    volumes:
+      - payer-data:/data
+
+networks:
+  regtest:
+    external: true
+    name: lnlabs-regtest
+
+volumes:
+  receiver-data:
+    name: lnlabs-ldk-receiver
+  payer-data:
+    name: lnlabs-ldk-payer

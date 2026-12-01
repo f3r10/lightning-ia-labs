@@ -21,6 +21,8 @@ const COMPOSE = {
   lab2: "labs/02-sell/docker-compose.yml",
   lab3b: "labs/03-wallet-in-your-app/wavelength/docker-compose.yml",
   "signet-ln": "infra/signet-lightning/docker-compose.yml",
+  lab4: "labs/04-pay-per-use/docker-compose.yml",
+  lab4b: "labs/04-pay-per-use/x402-ln/docker-compose.yml",
 };
 
 // Images built on your computer from source (no registry digest to check). The build pins the source.
@@ -29,6 +31,16 @@ const BUILT = {
     dockerfile: "labs/03-wallet-in-your-app/wavelength/Dockerfile",
     from: "Wavelength v0.2.1 (lightninglabs/wavelength, commit 76fabd09), built with golang:1.27.3-alpine and alpine:3.21, both pinned by digest",
     minutes: 3,
+  },
+  "lightning-ia-labs/lnget": {
+    dockerfile: "labs/04-pay-per-use/lnget/Dockerfile",
+    from: "lnget v1.1.0 (lightninglabs/lnget, commit c855f418), built with golang:1.27.3-alpine and alpine:3.21, both pinned by digest",
+    minutes: 1,
+  },
+  "lightning-ia-labs/x402-ln": {
+    dockerfile: "labs/04-pay-per-use/x402-ln/Dockerfile",
+    from: "LDK Server (lightningdevkit/ldk-server, commit 08316de8) and x402-ln (benthecarman/x402-ln-tools, commit ed8c0fbe), built with rust:1.99.1-slim-bookworm and debian:bookworm-slim, both pinned by digest",
+    minutes: 5,
   },
 };
 const builtInfo = (ref) => BUILT[ref.split(":")[0]];
@@ -135,6 +147,32 @@ const LABS = {
     ],
     accounts: [],
   },
+  lab4: {
+    title: "Lab 4a: Pay per use with L402 (just up-lab4)",
+    compose: ["lab4"],
+    npm: [],
+    writes: [
+      "the Docker image lightning-ia-labs/lnget, built on your computer from lnget's source (about 1 minute)",
+      "Docker volumes lnlabs-aperture (aperture's database, and the shop node's tls.cert and invoice.macaroon), lnlabs-lnget (lnget's tokens) and lnlabs-lnget-key (a macaroon for the customer node that can pay invoices only)",
+      "your own API in labs/04-pay-per-use/my-api/",
+    ],
+    hosts: [
+      "Docker Hub, GitHub and the Go module proxy (proxy.golang.org), once, to download aperture and build lnget",
+      "Only with just lab4-tunnel: Cloudflare (a free quick tunnel, no account), which makes aperture reachable from the internet while it runs",
+    ],
+    accounts: [],
+  },
+  lab4b: {
+    title: "Lab 4b, facilitator demo: x402 on Lightning (just up-lab4b)",
+    compose: ["lab4b"],
+    npm: [],
+    writes: [
+      "the Docker image lightning-ia-labs/x402-ln, built on your computer from source (about 5 minutes, a few GB of build cache, about 220 MB image)",
+      "Docker volumes lnlabs-ldk-receiver and lnlabs-ldk-payer: two LDK Server nodes on regtest, and the seller's list of used payments",
+    ],
+    hosts: ["GitHub, Docker Hub, Debian's package servers and crates.io, once, to build the image"],
+    accounts: [],
+  },
 };
 
 // Who publishes each image, and where its source is. Checked on 2026-11-19.
@@ -154,6 +192,16 @@ const IMAGE_INFO = {
     who: "Built on your computer by `just up-lab3b`, from Wavelength's source (by Lightning Labs). Not downloaded.",
     source: "https://github.com/lightninglabs/wavelength (our build file: `labs/03-wallet-in-your-app/wavelength/Dockerfile`)",
   },
+  "lightninglabs/aperture": { who: "Official, by Lightning Labs.", source: "https://github.com/lightninglabs/aperture" },
+  "cloudflare/cloudflared": { who: "Official, by Cloudflare.", source: "https://github.com/cloudflare/cloudflared" },
+  "lightning-ia-labs/lnget": {
+    who: "Built on your computer by `just up-lab4`, from lnget's source (by Lightning Labs). Not downloaded.",
+    source: "https://github.com/lightninglabs/lnget (our build file: `labs/04-pay-per-use/lnget/Dockerfile`)",
+  },
+  "lightning-ia-labs/x402-ln": {
+    who: "Built on your computer by `just up-lab4b`, from LDK Server (by the LDK project) and x402-ln (a community tool by benthecarman). Not downloaded.",
+    source: "https://github.com/lightningdevkit/ldk-server and https://github.com/benthecarman/x402-ln-tools (our build file: `labs/04-pay-per-use/x402-ln/Dockerfile`)",
+  },
 };
 
 const OVERRIDE = {
@@ -163,6 +211,10 @@ const OVERRIDE = {
   "lnbits/lnbits": "LNLABS_LNBITS_IMAGE",
   node: "LNLABS_NODE_IMAGE",
   "lightning-ia-labs/waved": "LNLABS_WAVED_IMAGE",
+  "lightninglabs/aperture": "LNLABS_APERTURE_IMAGE",
+  "cloudflare/cloudflared": "LNLABS_CLOUDFLARED_IMAGE",
+  "lightning-ia-labs/lnget": "LNLABS_LNGET_IMAGE",
+  "lightning-ia-labs/x402-ln": "LNLABS_X402LN_IMAGE",
 };
 
 // ---- Helpers ----
@@ -212,7 +264,7 @@ function pinnedImages(names) {
   const seen = new Map();
   for (const name of names) {
     const text = readFileSync(join(ROOT, COMPOSE[name]), "utf8");
-    for (const m of text.matchAll(/image: \$\{(LNLABS_[A-Z_]+):-([^}]+)\}/g)) {
+    for (const m of text.matchAll(/image: \$\{(LNLABS_[A-Z0-9_]+):-([^}]+)\}/g)) {
       const ref = m[2];
       if (!seen.has(ref)) seen.set(ref, { ref, variable: m[1], repo: ref.split(":")[0] });
     }
@@ -281,7 +333,7 @@ function doctor() {
   console.log("\nDisk:");
   const fs = statfsSync(ROOT);
   const freeGB = (fs.bavail * fs.bsize) / 1e9;
-  (freeGB > 5 ? ok : note)(`${freeGB.toFixed(1)} GB free on this disk. The Lab 1 and Lab 2 images take about 600 MB, Lab 3b's Wavelength image about 270 MB (plus about 1 GB of build cache), plus a little test data. The facilitator's signet Lightning node needs about 5.5 GB more.`);
+  (freeGB > 5 ? ok : note)(`${freeGB.toFixed(1)} GB free on this disk. The Lab 1 and Lab 2 images take about 600 MB, Lab 3b's Wavelength image about 270 MB (plus about 1 GB of build cache), plus a little test data. The facilitator's signet Lightning node needs about 5.5 GB more, and the first Lab 4b build a few GB of build cache.`);
 
   console.log("\nImages (downloaded ones are pinned by digest; built ones by their source):");
   for (const img of pinnedImages(Object.keys(COMPOSE))) {
@@ -296,7 +348,7 @@ function doctor() {
     for (const { service, ports } of imagesOf(name)) {
       for (const p of ports) {
         const busy = run("lsof", ["-nP", `-iTCP:${p.published}`, "-sTCP:LISTEN"]);
-        const byLab = ours.split("\n").some((l) => /^(lnlabs|lab3b-|signet-)/.test(l) && l.includes(`:${p.published}->`));
+        const byLab = ours.split("\n").some((l) => /^(lnlabs|lab3b-|lab4-|lab4b-|signet-)/.test(l) && l.includes(`:${p.published}->`));
         if (!busy) ok(`${p.published} is free (for ${service})`);
         else if (byLab) ok(`${p.published} is used by this lab's ${service}`);
         else note(`${p.published} is used by another program. ${service} needs it.`);
@@ -368,8 +420,17 @@ function uninstall(confirm) {
   for (const name of Object.keys(COMPOSE).reverse()) {
     steps.push({
       what: `Stop the containers of ${COMPOSE[name]} and delete their Docker volumes`,
-      do: () => runOrThrow("docker", ["compose", "-f", join(ROOT, COMPOSE[name]), "--profile", "solution", "down", "-v", "--remove-orphans"], { env: { ...process.env, LNBITS_INVOICE_KEY: "x" } }),
+      do: () => runOrThrow("docker", ["compose", "-f", join(ROOT, COMPOSE[name]), "--profile", "solution", "--profile", "tunnel", "--profile", "tools", "down", "-v", "--remove-orphans"], { env: { ...process.env, LNBITS_INVOICE_KEY: "x" } }),
     });
+  }
+  // Lab 4's "Go further": the gateway a student built with their agent, on the regtest network.
+  const myGateway = "labs/04-pay-per-use/my-gateway/docker-compose.yml";
+  if (existsSync(join(ROOT, myGateway))) {
+    steps.unshift({ what: `Stop the containers of ${myGateway} (your own gateway) and delete their Docker volumes`, do: () => runOrThrow("docker", ["compose", "-f", join(ROOT, myGateway), "down", "-v", "--remove-orphans"]) });
+  }
+  for (const v of ["lnlabs-lnget", "lnlabs-lnget-key"]) {
+    if (run("docker", ["volume", "inspect", v]) === null) continue;
+    steps.push({ what: `Delete the Docker volume ${v} (Lab 4's lnget)`, do: () => runOrThrow("docker", ["volume", "rm", v]) });
   }
   for (const img of pinnedImages(Object.keys(COMPOSE))) {
     if (!imagePresent(img.ref)) continue;
@@ -415,8 +476,8 @@ function uninstall(confirm) {
     "Docker, git, Node.js, just and your coding agent",
     `the npm download cache (${join(homedir(), ".npm")}), and Docker's build cache`,
     "copies like settings.json.bak that the helpers made of your agent settings",
-    "your own code, for example labs/02-sell/my-store, your Lab 2b my-store folder, or labs/03-wallet-in-your-app/my-prize-app",
-    "the base images golang and alpine that Docker used to build the Wavelength image (they are in Docker's build cache)",
+    "your own code, for example labs/02-sell/my-store, your Lab 2b my-store folder, labs/03-wallet-in-your-app/my-prize-app, or labs/04-pay-per-use/my-api",
+    "the base images (golang, alpine, rust, debian) that Docker used to build the Wavelength, lnget and x402-ln images (they are in Docker's build cache)",
     "accounts you created: Vercel, moneydevkit, Breez",
     "this repository folder. Delete it yourself when you are done.",
   ];
@@ -433,7 +494,7 @@ function uninstall(confirm) {
 function inventory(check) {
   const lines = [];
   lines.push("### Docker images", "");
-  lines.push("Each downloaded image is pinned by tag and digest. Docker refuses an image whose content does not match the digest. The Wavelength image is not downloaded: `just up-lab3b` builds it on your computer from a pinned commit, with base images pinned by digest.", "");
+  lines.push("Each downloaded image is pinned by tag and digest. Docker refuses an image whose content does not match the digest. Three images are not downloaded: `just up-lab3b`, `just up-lab4` and `just up-lab4b` build Wavelength, lnget and x402-ln on your computer from pinned commits, with base images pinned by digest.", "");
   lines.push("| Image | Pinned reference | Who publishes it | Source | Replace it with |", "| --- | --- | --- | --- | --- |");
   for (const img of pinnedImages(Object.keys(COMPOSE))) {
     const info = IMAGE_INFO[img.repo] || { who: "?", source: "?" };

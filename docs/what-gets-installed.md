@@ -58,7 +58,7 @@ export LNLABS_BITCOIND_IMAGE=my-bitcoind:31.2
 just up
 ```
 
-The variables are `LNLABS_BITCOIND_IMAGE`, `LNLABS_LND_IMAGE`, `LNLABS_RELAY_IMAGE`, `LNLABS_LNBITS_IMAGE`, `LNLABS_NODE_IMAGE` and `LNLABS_WAVED_IMAGE` (Lab 3b; it must provide `waved` and `wavecli`). Your image must work with the same command line and paths as the default one. For example, a Bitcoin Core image must provide `bitcoind` and `bitcoin-cli`, and keep its data in `/home/bitcoin/.bitcoin`. Read `infra/regtest/docker-compose.yml` for each service's flags and paths. Then run `just check-lab1` or `just check-lab2` to see that everything still works.
+The variables are `LNLABS_BITCOIND_IMAGE`, `LNLABS_LND_IMAGE`, `LNLABS_RELAY_IMAGE`, `LNLABS_LNBITS_IMAGE`, `LNLABS_NODE_IMAGE`, `LNLABS_WAVED_IMAGE` (Lab 3b; it must provide `waved` and `wavecli`), `LNLABS_APERTURE_IMAGE`, `LNLABS_CLOUDFLARED_IMAGE`, `LNLABS_LNGET_IMAGE` (Lab 4) and `LNLABS_X402LN_IMAGE` (Lab 4b; it must provide `ldk-server`, `ldk-server-cli` and `x402-ln`). Your image must work with the same command line and paths as the default one. For example, a Bitcoin Core image must provide `bitcoind` and `bitcoin-cli`, and keep its data in `/home/bitcoin/.bitcoin`. Read `infra/regtest/docker-compose.yml` for each service's flags and paths. Then run `just check-lab1` or `just check-lab2` to see that everything still works.
 
 ## npm packages
 
@@ -76,6 +76,8 @@ The variables are `LNLABS_BITCOIND_IMAGE`, `LNLABS_LND_IMAGE`, `LNLABS_RELAY_IMA
 Downloads happen only during setup: the images from Docker Hub, the npm packages, and the LNbits extensions from GitHub (exact release archives). After that, nothing in Labs 1 and 2 needs the internet.
 
 **Lab 3 runs on public test networks, so it does use the internet while it runs.** Lab 3a's page talks to Breez's regtest services. In Lab 3b, each Wavelength wallet stays connected to Lightning Labs' signet Ark operator (`signet.wavelength.lightning.finance`) and swap server (`swap.signet.wavelength.lightning.finance`), and reads the chain from `mempool-signet.testnet.lightningcluster.com`. The facilitator's signet Lightning node also joins the signet peer-to-peer network, and connects to Lightning Labs' Loop signet node. None of them needs an account or an API key.
+
+**Lab 4 stays on regtest, with one exception you choose.** aperture, lnget and the x402 demo talk only to the regtest nodes. But `just lab4-tunnel` opens a Cloudflare quick tunnel (no account), and **while it runs, aperture is reachable from the whole internet** at a random `trycloudflare.com` address. Only aperture goes through it: not your API, not the Lightning nodes. Anyone can ask it for an invoice; nobody gets your API's answer without paying, and the payments are regtest. `just down-lab4` stops it.
 
 **LNbits calls outside services by default,** and the labs turn this off:
 
@@ -112,6 +114,8 @@ Codex only has user scope in this helper.
 
 Lab 3b adds one more, only when you run `just lab3b-mcp claude-code`: the entry `wavelength-lab3b`, in Claude Code's user scope. It holds **no secret**: it runs `docker exec ... wavecli mcp serve`, and the wallet's key stays inside Docker. By default that key is read-only. `just lab3b-mcp config` writes the same entry to a file instead, for other agents.
 
+Lab 4 adds nothing to your agent: it uses Lab 1's MCP server (`fetch_l402`), and lnget runs from your agent's shell through `just lab4-lnget`.
+
 Every entry the helpers add is listed in `.lnlabs/mcp-added.json` (no secrets), so `just uninstall` can remove exactly those.
 
 ## Remove everything
@@ -135,7 +139,7 @@ This part is generated from the compose files and lockfiles. A check fails when 
 
 ### Docker images
 
-Each downloaded image is pinned by tag and digest. Docker refuses an image whose content does not match the digest. The Wavelength image is not downloaded: `just up-lab3b` builds it on your computer from a pinned commit, with base images pinned by digest.
+Each downloaded image is pinned by tag and digest. Docker refuses an image whose content does not match the digest. Three images are not downloaded: `just up-lab3b`, `just up-lab4` and `just up-lab4b` build Wavelength, lnget and x402-ln on your computer from pinned commits, with base images pinned by digest.
 
 | Image | Pinned reference | Who publishes it | Source | Replace it with |
 | --- | --- | --- | --- | --- |
@@ -145,6 +149,10 @@ Each downloaded image is pinned by tag and digest. Docker refuses an image whose
 | `lnbits/lnbits` | `lnbits/lnbits:v1.6.2@sha256:284b9c2a0df9a1f867b4c52b694699fccade513c09368879922ff90bc7bf850e` | Official, by LNbits. | https://github.com/lnbits/lnbits | `LNLABS_LNBITS_IMAGE` |
 | `node` | `node:22.21.1-alpine@sha256:0340fa682d72068edf603c305bfbc10e23219fb0e40df58d9ea4d6f33a9798bf` | Docker Official Image. | https://github.com/nodejs/docker-node | `LNLABS_NODE_IMAGE` |
 | `lightning-ia-labs/waved` | `lightning-ia-labs/waved:v0.2.1-lab` | Built on your computer by `just up-lab3b`, from Wavelength's source (by Lightning Labs). Not downloaded. | https://github.com/lightninglabs/wavelength (our build file: `labs/03-wallet-in-your-app/wavelength/Dockerfile`) | `LNLABS_WAVED_IMAGE` |
+| `lightninglabs/aperture` | `lightninglabs/aperture:v0.6.0@sha256:fe15525955df61af74ed6aab60f477e9282d777053a5ceff000c7f0c069d6057` | Official, by Lightning Labs. | https://github.com/lightninglabs/aperture | `LNLABS_APERTURE_IMAGE` |
+| `cloudflare/cloudflared` | `cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6` | Official, by Cloudflare. | https://github.com/cloudflare/cloudflared | `LNLABS_CLOUDFLARED_IMAGE` |
+| `lightning-ia-labs/lnget` | `lightning-ia-labs/lnget:v1.1.0-lab` | Built on your computer by `just up-lab4`, from lnget's source (by Lightning Labs). Not downloaded. | https://github.com/lightninglabs/lnget (our build file: `labs/04-pay-per-use/lnget/Dockerfile`) | `LNLABS_LNGET_IMAGE` |
+| `lightning-ia-labs/x402-ln` | `lightning-ia-labs/x402-ln:ed8c0fb-lab` | Built on your computer by `just up-lab4b`, from LDK Server (by the LDK project) and x402-ln (a community tool by benthecarman). Not downloaded. | https://github.com/lightningdevkit/ldk-server and https://github.com/benthecarman/x402-ln-tools (our build file: `labs/04-pay-per-use/x402-ln/Dockerfile`) | `LNLABS_X402LN_IMAGE` |
 
 ### Ports
 
@@ -157,6 +165,8 @@ Every port listens on 127.0.0.1 only, so other computers cannot reach it.
 | 127.0.0.1:5002 | lnbits-shop | lab2 |
 | 127.0.0.1:3002 | store-solution | lab2 |
 | 127.0.0.1:10031 | wallet | lab3b |
+| 127.0.0.1:8081 | aperture | lab4 |
+| 127.0.0.1:4020 | ldk-receiver | lab4b |
 
 ### npm packages
 
@@ -223,6 +233,18 @@ Every port listens on 127.0.0.1 only, so other computers cannot reach it.
 
 - Writes: Docker volumes signet-lightning_bitcoind-data (about 5.5 GB: the signet chainstate, and the last 550 MB of blocks) and signet-lightning_lnd-data (LND, with no seed backup: signet coins only).
 - Connects to: the signet peer-to-peer network, to sync (about 35 minutes the first time); Lightning Labs' Loop signet node (50.112.25.211:9735), for the channel.
+- Accounts: none.
+
+**Lab 4a: Pay per use with L402 (just up-lab4)**
+
+- Writes: the Docker image lightning-ia-labs/lnget, built on your computer from lnget's source (about 1 minute); Docker volumes lnlabs-aperture (aperture's database, and the shop node's tls.cert and invoice.macaroon), lnlabs-lnget (lnget's tokens) and lnlabs-lnget-key (a macaroon for the customer node that can pay invoices only); your own API in labs/04-pay-per-use/my-api/.
+- Connects to: Docker Hub, GitHub and the Go module proxy (proxy.golang.org), once, to download aperture and build lnget; Only with just lab4-tunnel: Cloudflare (a free quick tunnel, no account), which makes aperture reachable from the internet while it runs.
+- Accounts: none.
+
+**Lab 4b, facilitator demo: x402 on Lightning (just up-lab4b)**
+
+- Writes: the Docker image lightning-ia-labs/x402-ln, built on your computer from source (about 5 minutes, a few GB of build cache, about 220 MB image); Docker volumes lnlabs-ldk-receiver and lnlabs-ldk-payer: two LDK Server nodes on regtest, and the seller's list of used payments.
+- Connects to: GitHub, Docker Hub, Debian's package servers and crates.io, once, to build the image.
 - Accounts: none.
 
 <!-- inventory:end -->

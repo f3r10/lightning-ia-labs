@@ -9,6 +9,7 @@ lab1 := "docker compose -f " + lab1_dir + "/docker-compose.yml"
 lab2_dir := "labs/02-sell"
 lab2 := "docker compose -f " + lab2_dir + "/docker-compose.yml"
 lab3_dir := "labs/03-wallet-in-your-app"
+lab4_dir := "labs/04-pay-per-use"
 
 # Your own recipes, for example a facilitator's demo helpers. local.just is not in git.
 import? 'local.just'
@@ -70,6 +71,10 @@ down:
 reset:
     @{{lab1}} down -v 2>/dev/null || true
     @LNBITS_INVOICE_KEY=x {{lab2}} --profile solution down -v 2>/dev/null || true
+    @docker compose -f {{lab4_dir}}/docker-compose.yml --profile tunnel --profile tools down -v 2>/dev/null || true
+    @docker volume rm lnlabs-lnget lnlabs-lnget-key >/dev/null 2>&1 || true
+    @docker compose -f {{lab4_dir}}/x402-ln/docker-compose.yml down -v 2>/dev/null || true
+    @if [ -f {{lab4_dir}}/my-gateway/docker-compose.yml ]; then docker compose -f {{lab4_dir}}/my-gateway/docker-compose.yml down -v 2>/dev/null || true; fi
     @{{regtest}} down -v
     @rm -rf {{lab1_dir}}/.state {{lab1_dir}}/.env {{lab2_dir}}/.env
     @echo "OK: everything was reset. Start again with: just up"
@@ -327,3 +332,81 @@ signet-ln-down:
 down-lab3b:
     @node {{lab3_dir}}/scripts/stop.mjs 3004
     @docker compose -f {{lab3_dir}}/wavelength/docker-compose.yml stop
+
+# ---- Lab 4: pay per use (L402 and x402) ----
+
+# Put aperture (an L402 gateway) in front of your API, on regtest. Needs: just up
+[group('lab 4')]
+up-lab4:
+    @node {{lab4_dir}}/scripts/setup.mjs
+
+# Start your API (my-api/server.mjs) behind aperture again, after your agent changes it
+[group('lab 4')]
+lab4-api:
+    @docker compose -f {{lab4_dir}}/docker-compose.yml up -d --force-recreate api
+    @echo "OK: your API restarted behind aperture. Its log: docker logs lab4-api"
+
+# Run the reference coffee shop behind aperture instead of your API
+[group('lab 4')]
+lab4-solution:
+    @LAB4_API_DIR=./solution/coffee-shop docker compose -f {{lab4_dir}}/docker-compose.yml up -d --force-recreate api
+    @echo "OK: the reference coffee shop runs behind aperture. To go back to yours: just lab4-api"
+
+# Pay an L402 API with lnget, from the customer node. Example: just lab4-lnget --max-cost 30 /api/order/espresso
+[group('lab 4')]
+[positional-arguments]
+lab4-lnget *args:
+    @node {{lab4_dir}}/scripts/lnget.mjs "$@"
+
+# Give aperture a public https address, so the Lab 1 agent's fetch_l402 tool can pay it
+[group('lab 4')]
+lab4-tunnel:
+    @node {{lab4_dir}}/scripts/tunnel.mjs
+
+# Check the L402 flow: 402 with an invoice, paid access, a wrong preimage refused, no way around aperture
+[group('lab 4')]
+check-lab4 path="/api/order/espresso":
+    @node {{lab4_dir}}/scripts/check.mjs "{{path}}"
+
+# Stop Lab 4: your API, aperture and the tunnel (the regtest stack keeps running)
+[group('lab 4')]
+down-lab4:
+    @docker compose -f {{lab4_dir}}/docker-compose.yml --profile tunnel stop
+
+# Lab 4b (facilitator demo): x402 on Lightning on regtest, with LDK Server and x402-ln. Needs: just up
+[group('lab 4b')]
+up-lab4b:
+    @node {{lab4_dir}}/scripts/setup-4b.mjs
+
+# Lab 4b: pay one request with x402 on Lightning, from the payer node. Example: just lab4b-pay /api/coffee --max-sats 20
+[group('lab 4b')]
+[positional-arguments]
+lab4b-pay path="/api/coffee" *flags:
+    @docker exec lab4b-payer x402-ln pay --ldk-config /data/config.toml "${@:2}" "http://ldk-receiver:4020$1"
+
+# Lab 4b: check the seller against the spec, pay once, then try to reuse the payment (it must fail)
+[group('lab 4b')]
+[positional-arguments]
+lab4b-test path="/api/coffee":
+    @docker exec lab4b-payer x402-ln test --ldk-config /data/config.toml --max-sats 20 "http://ldk-receiver:4020$1"
+
+# Lab 4b: stop the x402 seller and the two LDK nodes (their channel stays saved)
+[group('lab 4b')]
+down-lab4b:
+    @docker compose -f {{lab4_dir}}/x402-ln/docker-compose.yml stop
+
+# Lab 4b: delete the two LDK nodes and their channel, for example after "just reset"
+[group('lab 4b')]
+lab4b-reset:
+    @docker compose -f {{lab4_dir}}/x402-ln/docker-compose.yml down -v
+    @echo "OK: deleted. Run: just up-lab4b"
+
+# Go further: check the gateway you built yourself in my-gateway/ (aperture on 127.0.0.1:8082)
+[group('lab 4')]
+check-lab4-gateway path="/api/order/espresso":
+    @LAB4_TARGET=gateway node {{lab4_dir}}/scripts/check.mjs "{{path}}"
+
+# Lab 4b: try to break x402 on Lightning. Experiments: read, replay, wrong, evil, family, or all. Example: just lab4b-bench replay
+[group('lab 4b')]
+lab4b-bench experiment="":
+    @node {{lab4_dir}}/scripts/bench-4b.mjs "{{experiment}}"

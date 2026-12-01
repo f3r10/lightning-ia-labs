@@ -1,0 +1,60 @@
+# Lab 4a: aperture, an L402 gateway in front of your coffee shop.
+#
+# A request to a paid path without a valid token gets "402 Payment Required", with a macaroon
+# and a Lightning invoice from the shop node (regtest). After paying, the client sends the same
+# request with "Authorization: L402 <macaroon>:<preimage>", and aperture passes it to your API.
+
+listenaddr: "0.0.0.0:8081"
+# Plain HTTP on this computer. Docker publishes it on 127.0.0.1 only; the optional tunnel adds HTTPS.
+insecure: true
+debuglevel: "info"
+basedir: "/root/.aperture"
+servestatic: false
+
+authenticator:
+  network: "regtest"
+  lndhost: "lnd-shop:10009"
+  # "just up-lab4" copies these two files from the shop node. invoice.macaroon lets aperture
+  # create and check invoices. It cannot pay, and it cannot move the shop's coins.
+  tlspath: "/root/.aperture/lnd/tls.cert"
+  macdir: "/root/.aperture/lnd"
+
+dbbackend: "sqlite"
+sqlite:
+  dbfile: "/root/.aperture/aperture.db"
+
+# aperture uses the FIRST service whose hostregexp and pathregexp match. Put specific paths first.
+# The prices here must match the prices in your shop's menu (GET /api/menu).
+services:
+  # One espresso: 20 sats.
+  - name: "espresso"
+    hostregexp: ".*"
+    pathregexp: "^/api/order/espresso$"
+    # Your API, in its own container on the same Docker network. It has no other way in.
+    address: "api:3005"
+    protocol: http
+    price: 20
+    # A paid token works again until it expires. 10 seconds: enough to retry once, too short to
+    # get a second coffee for free.
+    timeout: 10
+
+  # One latte: 40 sats.
+  - name: "latte"
+    hostregexp: ".*"
+    pathregexp: "^/api/order/latte$"
+    address: "api:3005"
+    protocol: http
+    price: 40
+    timeout: 10
+
+  # Everything else under /api/: the menu and the health check are free.
+  - name: "shop"
+    hostregexp: ".*"
+    pathregexp: "^/api/.*$"
+    address: "api:3005"
+    protocol: http
+    price: 10
+    timeout: 60
+    authwhitelistpaths:
+      - "^/api/health$"
+      - "^/api/menu$"

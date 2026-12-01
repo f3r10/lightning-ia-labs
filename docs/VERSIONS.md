@@ -70,3 +70,16 @@ Tested only for connecting the Lab 1 wallet (`just lab1-mcp`). See `other-agents
 | Facilitator's signet Lightning node | Bitcoin Core 31.2 and LND v0.21.6-beta, the same pinned images as the regtest stack | `infra/signet-lightning/`. Pruned (`prune=550`). First sync 33 minutes; about 5.5 GB on disk (4.6 GB is the chainstate). A 1,000,000-sat channel to the Loop signet node. |
 | Network | signet (the default signet, block ~333,000) | Built-in endpoints: Ark `signet.wavelength.lightning.finance:443`, swap `swap.signet.wavelength.lightning.finance:443`, Esplora `https://mempool-signet.testnet.lightningcluster.com/api`. No API key and no account. |
 | Signet faucet | https://robinet.eldamar.icu/ | Linked from Wavelength's docs. Third-party. Pays 0.01 signet BTC per request, after a 26-bit SHA-256 proof of work. |
+
+## Lab 4 (checked 2026-12-01)
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| aperture (`lightninglabs/aperture`) | v0.6.0, `sha256:fe15525955df61af74ed6aab60f477e9282d777053a5ceff000c7f0c069d6057` | MIT. The L402 gateway. Official image for amd64 and arm64. Works on regtest with `authenticator.network: regtest`. It sends both `WWW-Authenticate: LSAT ...` and `L402 ...`. |
+| lnget (`lightninglabs/lnget`) | v1.1.0, commit `c855f418fc6eb872921f09f85b56d185af0e197e` (2026-03-20) | MIT. No official image: `labs/04-pay-per-use/lnget/Dockerfile` builds `lightning-ia-labs/lnget:v1.1.0-lab` (about 1 minute). `--max-cost` (default 1000 sats), token cache per domain, `lnget mcp serve`. |
+| cloudflared (`cloudflare/cloudflared`) | 2026.11.2, `sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6` | A free quick tunnel (no account), only for `fetch_l402`. |
+| `@getalby/mcp` | 1.1.2 (Lab 1) | `fetch_l402` still exists, but refuses every non-public address (`assertPublicUrl`), with no setting to change it. |
+| Lightning Agent Tools (`lightninglabs/lightning-agent-tools`) | v0.2.5 | Skills for agents (lnget, aperture, ...) and a read-only MCP server. Its `versions.env` pins aperture v0.4.2; we use v0.6.0. Not used directly. |
+| x402 spec (`x402-foundation/x402`) | spec v2; `@x402/*` 2.32.0 on npm | Run by the x402 Foundation (Linux Foundation). Lightning: `specs/schemes/exact/scheme_exact_lnbtc.md` (Block, 2026-09-24) defines only mainnet and testnet, and the repo has no Lightning code. No `@x402` npm package mentions `lnbtc`. |
+| x402-ln-tools (`benthecarman/x402-ln-tools`) | commit `ed8c0fbec8eacbc3663bbde278bc8928296ea74a` (2026-10-03, 3 commits) | MIT. Community tool for the `lnbtc` scheme: `check`, `test`, `pay`, `serve`. Accepts regtest and signet with a warning. LDK Server only. |
+| LDK Server (`lightningdevkit/ldk-server`) | commit `08316de8795a759eee08dc3873d32f980fbd0fe0` (2026-09-29) | The commit x402-ln-tools pins. `labs/04-pay-per-use/x402-ln/Dockerfile` builds both into `lightning-ia-labs/x402-ln:ed8c0fb-lab` (4 min 23 s, about 220 MB, with `rust:1.99.1-slim-bookworm` and `debian:bookworm-slim` pinned by digest). |

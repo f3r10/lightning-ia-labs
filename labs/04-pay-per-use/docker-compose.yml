@@ -1,0 +1,88 @@
+# Lab 4a: an L402 gateway (aperture) in front of your API, on the shared regtest network.
+#
+#   api:      your API (my-api/server.mjs), in Docker. It has no port on your computer:
+#             the only way in is through aperture. So nobody can skip the payment.
+#   aperture: http://127.0.0.1:8081/api/... (this computer only). Invoices come from the shop node.
+#   tunnel:   optional (profile "tunnel"): a public https address for aperture, through a free
+#             Cloudflare quick tunnel (no account). Only so the Lab 1 agent's fetch_l402 tool,
+#             which refuses local addresses, can reach it. Payments stay on regtest.
+#   lnget:    a command-line L402 client (profile "tools"), paying from the customer node.
+#
+# Start with: just up-lab4   (it needs the regtest stack: just up)
+name: lab4
+
+services:
+  api:
+    image: ${LNLABS_NODE_IMAGE:-node:22.21.1-alpine@sha256:0340fa682d72068edf603c305bfbc10e23219fb0e40df58d9ea4d6f33a9798bf}
+    container_name: lab4-api
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "3005"
+      # Inside Docker, the API must accept connections from aperture's container.
+      HOST: "0.0.0.0"
+    # Your code, read-only. "just lab4-api" restarts it after your agent changes it.
+    # LAB4_API_DIR is set only by "just lab4-solution", to run the reference API instead.
+    volumes:
+      - ${LAB4_API_DIR:-./my-api}:/app:ro
+    networks: [regtest]
+
+  aperture:
+    image: ${LNLABS_APERTURE_IMAGE:-lightninglabs/aperture:v0.6.0@sha256:fe15525955df61af74ed6aab60f477e9282d777053a5ceff000c7f0c069d6057}
+    container_name: lab4-aperture
+    restart: unless-stopped
+    command: ["--configfile=/config/aperture.yaml"]
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./aperture/aperture.yaml:/config/aperture.yaml:ro
+      # Holds aperture's database, and the only two files it needs from the shop node:
+      # tls.cert and invoice.macaroon ("just up-lab4" copies them).
+      - aperture-data:/root/.aperture
+    networks: [regtest]
+
+  # A public https address for aperture, and nothing else: only port 8081 goes through.
+  # A Cloudflare "quick tunnel" needs no account. Its address changes at every start.
+  tunnel:
+    image: ${LNLABS_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6}
+    container_name: lab4-tunnel
+    profiles: [tunnel]
+    restart: "no"
+    command: ["tunnel", "--no-autoupdate", "--url", "http://aperture:8081"]
+    depends_on: [aperture]
+    networks: [regtest]
+
+  # lnget pays from the customer node (the one that pays in "just pay").
+  lnget:
+    image: ${LNLABS_LNGET_IMAGE:-lightning-ia-labs/lnget:v1.1.0-lab}
+    build: ./lnget
+    profiles: [tools]
+    environment:
+      LNGET_LN_MODE: lnd
+      LNGET_LN_LND_HOST: lnd-customer:10009
+      LNGET_LN_LND_TLS_CERT: /lnd/tls.cert
+      LNGET_LN_LND_MACAROON: /lnd/lnget.macaroon
+      LNGET_LN_LND_NETWORK: regtest
+    volumes:
+      - lnget-data:/root/.lnget
+      - lnget-key:/lnd:ro
+    networks: [regtest]
+
+networks:
+  regtest:
+    external: true
+    name: lnlabs-regtest
+
+volumes:
+  aperture-data:
+    name: lnlabs-aperture
+  # lnget's token cache. "just up-lab4" creates it.
+  lnget-data:
+    external: true
+    name: lnlabs-lnget
+  # lnget's key for the customer node: the TLS certificate and a macaroon that can pay
+  # Lightning invoices but cannot open channels or move on-chain coins. "just up-lab4" makes it.
+  lnget-key:
+    external: true
+    name: lnlabs-lnget-key
